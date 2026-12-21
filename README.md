@@ -76,3 +76,39 @@ It provides **interactive Exploratory Data Analysis (EDA)**, **feature engineeri
    ```bash
    git clone https://github.com/your-username/Hybrid-ML-Pipeline-for-Solar-Irradiance-Prediction.git
    cd Hybrid-ML-Pipeline-for-Solar-Irradiance-Prediction
+
+---
+
+## v2: horizon-aware forecast API (`solarcast/`)
+
+```bash
+pip install -r requirements-api.txt
+python -m solarcast.train --csv Plant_1_Weather_Sensor_Data.csv    # evaluation, then fits and saves
+python -m solarcast.api                                              # http://127.0.0.1:8000/docs  (POST /forecast)
+```
+
+`POST /forecast` takes the recent 15-minute readings (ambient temperature, module temperature, irradiation) and returns forecasts for **15 min, 1 h and 3 h ahead**, each with an 80% range (quantile models) and a short operator note. An optional LLM (`LLM_PROVIDER`: Ollama, Groq, Gemini, OpenRouter; see `.env.example`) may reword the note but must keep every number and add none, otherwise the rule text is returned. Model files are sha256-checked before loading.
+
+### What the original app got wrong (measured on `Plant_1_Weather_Sensor_Data.csv`)
+
+| Issue in `app.py` | Effect |
+|---|---|
+| `pd.to_datetime(..., format='mixed', dayfirst=True)` on ISO timestamps (`2020-06-05`) | Month and day are swapped whenever the day is <= 12: **1,055 of 3,182 timestamps were scrambled** (the 34-day file appears to span Jan-Dec 2020). Hour/day-of-year/month features were then wrong. |
+| Calendar features (`month`, `quarter`, `week_of_year`, `day_of_year`) | The data covers 34 days, so these cannot generalise to other seasons. |
+| Lags by **row** (`shift`) and `dropna` | The file has 82 missing 15-minute slots; shifting rows across a gap silently misaligns "previous step". v2 uses a regular 15-minute index. |
+| One setup, no baselines | With lag-1 irradiation as input the task is effectively 15-minute persistence: a random forest reaches the same R2 (0.912) as just repeating the last value. The model only earns its keep at longer horizons. |
+| Scores include night | 45% of rows are exactly 0, which flatters R2/MAE. v2 reports daytime-only. |
+
+v2 results (chronological split by whole days: 27 train, 7 test days; **daytime** MAE in kW/m2):
+
+| Horizon | Model | Persistence | Same time yesterday | Skill vs best baseline | 80% range coverage |
+|---|---|---|---|---|---|
+| 15 min | 0.070 | 0.078 | 0.141 | +11% | 88% |
+| 1 h | 0.104 | 0.152 | 0.141 | +27% | 92% |
+| 3 h | 0.126 | 0.291 | 0.141 | +11% | 94% |
+
+Caveat: 34 days is a very small dataset and the test window is only 7 days, so treat these as indicative. Longer, multi-season data (and numerical weather forecasts as inputs) would be needed for day-ahead forecasting. Gradient boosting replaces the 12-model zoo, and the Streamlit app (`app.py`) is unchanged.
+
+```bash
+pip install -r requirements-dev.txt && python -m pytest     # 10 tests, synthetic data, no CSV needed
+```
