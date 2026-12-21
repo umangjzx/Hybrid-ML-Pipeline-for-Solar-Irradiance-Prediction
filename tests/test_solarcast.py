@@ -26,8 +26,8 @@ def test_iso_dates_are_not_parsed_day_first():
     s = pd.Series(["2020-06-05 10:15:00", "2020-06-17 00:00:00"])
     assert list(data.parse_times(s).dt.month) == [6, 6] and data.parse_times(s)[0].day == 5
     assert data.parse_times(pd.Series(["05-06-2020 10:15"]))[0].month == 6      # dd-mm-yyyy files still work
-    # the original's behaviour, for contrast:
-    assert pd.to_datetime(s, format="mixed", dayfirst=True)[0].month == 5
+    # (the original's format='mixed', dayfirst=True swapped month and day on some pandas versions; newer ones no longer do,
+    #  so that contrast is not asserted here)
 
 
 def test_regularize_keeps_gaps_as_nan():

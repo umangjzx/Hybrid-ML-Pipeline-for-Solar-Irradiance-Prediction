@@ -4,11 +4,13 @@ from __future__ import annotations
 import os
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+import requests
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .brief import Briefer
 from .data import regularize
+from .live import CAVEAT, get_live
 from .model import Forecaster
 
 app = FastAPI(title="Solar Irradiance Forecast API", version="2.0.0")
@@ -55,6 +57,21 @@ def forecast(req: Req):
         raise HTTPException(422, "the latest reading is missing values")
     fc = get_model().predict(df)
     return {**fc, "brief": briefer.write(fc), "units": "kW/m2"}
+
+
+@app.get("/forecast/live")
+def forecast_live(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+    """Forecast from live Open-Meteo data for a location. See `caveat` before relying on the numbers."""
+    try:
+        live = get_live(lat, lon)
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        raise HTTPException(502, f"live data unavailable ({type(exc).__name__})") from exc
+    fc = get_model().predict(regularize(live["past"]))
+    ref = {int((t - live["past"].index[-1]).total_seconds() // 60): round(float(v), 4)
+           for t, v in live["future"]["irr"].items()}
+    return {**fc, "brief": briefer.write(fc), "units": "kW/m2", "source": "open-meteo",
+            "cache": live["cache"], "fetched_at": live["fetched_at"], "caveat": CAVEAT,
+            "provider_forecast_kw_m2": {k: v for k, v in ref.items() if k in (15, 60, 180)}}
 
 
 if __name__ == "__main__":

@@ -89,6 +89,16 @@ python -m solarcast.api                                              # http://12
 
 `POST /forecast` takes the recent 15-minute readings (ambient temperature, module temperature, irradiation) and returns forecasts for **15 min, 1 h and 3 h ahead**, each with an 80% range (quantile models) and a short operator note. An optional LLM (`LLM_PROVIDER`: Ollama, Groq, Gemini, OpenRouter; see `.env.example`) may reword the note but must keep every number and add none, otherwise the rule text is returned. Model files are sha256-checked before loading.
 
+### Live data (Open-Meteo, free, no key)
+
+`GET /forecast/live?lat=14.9&lon=78.2` pulls the last ~26 hours of 15-minute irradiance and air temperature for any location
+from [Open-Meteo](https://open-meteo.com/) and returns the same 15 min / 1 h / 3 h forecasts, plus the provider's own forecast
+for comparison. Responses are cached for 10 minutes and served marked `stale` if the provider is down (502 if there is nothing cached).
+
+**Read the caveat in each response.** Open-Meteo gives modelled *global horizontal* radiation, not the plant's plane-of-array sensor the model
+was trained on, and module temperature is **estimated** from air temperature and irradiance (NOCT model). Absolute levels can therefore differ;
+this has not been validated against a live plant. For a calibrated forecast, send your own sensor readings to `POST /forecast`.
+
 ### What the original app got wrong (measured on `Plant_1_Weather_Sensor_Data.csv`)
 
 | Issue in `app.py` | Effect |
