@@ -9,7 +9,7 @@ scikit-learn==1.5.2
 # Gradient boosting & ensemble libraries
 xgboost==2.1.2
 lightgbm==4.5.0
-catboost==1.2.5
+catboost>=1.2.8  # 1.2.5 is binary-incompatible with numpy 2.x
 
 # Miscellaneous
 protobuf==5.28.3
