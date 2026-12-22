@@ -114,7 +114,7 @@ flowchart LR
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/your-username/Hybrid-ML-Pipeline-for-Solar-Irradiance-Prediction.git
+   git clone https://github.com/umangjzx/Hybrid-ML-Pipeline-for-Solar-Irradiance-Prediction.git
    cd Hybrid-ML-Pipeline-for-Solar-Irradiance-Prediction
 
 ---
