@@ -70,6 +70,46 @@ It provides **interactive Exploratory Data Analysis (EDA)**, **feature engineeri
 
 ---
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph v1["v1 Streamlit app"]
+        UI["Streamlit UI<br/>app.py"]
+        ENS["Multi-model training and EDA<br/>SolarIrradiancePredictor"]
+        PKL["Exported model<br/>.pkl download"]
+        UI --> ENS --> PKL
+    end
+    subgraph v2["v2 forecast API solarcast"]
+        CSV["Plant sensor CSV"]
+        TRAIN["train.py"]
+        FEAT["features.py<br/>lags and time of day"]
+        MODEL["model.py Forecaster<br/>GBM p10 p50 p90 at 15 min, 1 h, 3 h"]
+        FILE["solar_model.joblib<br/>and .sha256"]
+        API["FastAPI api.py"]
+        LIVE["live.py<br/>10 min cache"]
+        BRIEF["brief.py Briefer"]
+        LLM["llm.py<br/>optional LLM"]
+        CSV --> TRAIN --> MODEL
+        MODEL --> FILE
+        FILE -->|"sha256 checked load"| API
+        API -->|"POST /forecast"| MODEL
+        MODEL -.->|"build features"| FEAT
+        API -->|"GET /forecast/live"| LIVE
+        LIVE -->|"fetch"| OM["Open-Meteo API"]
+        LIVE -->|"past readings"| API
+        API --> BRIEF
+        BRIEF -.->|"optional reword"| LLM
+    end
+    CLIENT["Client"] --> API
+```
+
+- **v1 Streamlit app**: `app.py` (UI plus the `SolarIrradiancePredictor` class: EDA, feature engineering, multi-model training, pickle export).
+- **Forecast API**: `solarcast/api.py` (FastAPI: `/health`, `POST /forecast`, `GET /forecast/live`).
+- **Model and features**: `solarcast/model.py` (quantile gradient boosting per horizon, sha256-checked joblib load/save), `solarcast/features.py`, `solarcast/data.py`, trained via `solarcast/train.py`.
+- **Live data**: `solarcast/live.py` (Open-Meteo fetch, 10 minute cache, stale fallback).
+- **Operator note**: `solarcast/brief.py` and `solarcast/llm.py` (rule text, optionally reworded by an OpenAI-compatible LLM when configured).
+
 ## ⚙️ Installation & Setup  
 
 1. **Clone the repository**
